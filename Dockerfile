@@ -1,4 +1,5 @@
 FROM node:24-alpine
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev --ignore-scripts
