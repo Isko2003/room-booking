@@ -16,6 +16,7 @@ export function createApp(db: DatabaseSync) {
     );
     next();
   });
+  app.use(express.static(new URL('../public', import.meta.url).pathname));
   app.get('/health', (_req, res) => {
     db.prepare('SELECT 1').get();
     res.json({ status: 'ok' });
