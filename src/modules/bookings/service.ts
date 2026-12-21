@@ -46,6 +46,10 @@ export function cancelBooking(db: DatabaseSync, id: number, userId: number): voi
 
 export function listBookings(db: DatabaseSync, roomId: number, date: string) {
   return db
-    .prepare('SELECT id, hour FROM bookings WHERE room_id = ? AND date = ? AND cancelled = 0')
+    .prepare(
+      `SELECT b.id, b.hour, b.user_id AS userId, u.name AS userName
+       FROM bookings b JOIN users u ON u.id = b.user_id
+       WHERE b.room_id = ? AND b.date = ? AND b.cancelled = 0`,
+    )
     .all(roomId, date);
 }
