@@ -1,18 +1,18 @@
 # Room Booking
-
 HTTP API for booking university rooms and labs in one-hour slots (09:00-18:00).
 
 Run: `docker compose up --build` (http://localhost:3000/health)
 Test (Node 24): `npm ci && npm test`
 
-| Method | Path                               | Input                               |
-| ------ | ---------------------------------- | ----------------------------------- |
-| POST   | /users, /rooms                     | `{"name"}`                          |
-| GET    | /rooms                             |                                     |
-| GET    | /bookings?roomId=1&date=2099-01-10 |                                     |
-| POST   | /bookings                          | `{"roomId","userId","date","hour"}` |
-| DELETE | /bookings/:id                      | header `x-user-id`                  |
+All endpoints except `/health`, `POST /users` and `POST /auth/login` need `Authorization: Bearer <token>`.
 
-Limitation: there is no authentication; `x-user-id` is trusted.
+| Method | Path | Input |
+|---|---|---|
+| POST | /users | `{"name","password"}` (min 8 characters) |
+| POST | /auth/login, /auth/logout | `{"name","password"}` |
+| GET, POST | /rooms | `{"name"}` |
+| GET | /bookings?roomId=1&date=2099-01-10 | |
+| POST | /bookings | `{"roomId","date","hour"}` |
+| DELETE | /bookings/:id | |
 
-Web UI: http://localhost:3000
+Limitations: no password reset or login rate limiting; SQLite allows one writer at a time (see ADR 002).

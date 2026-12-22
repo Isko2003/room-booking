@@ -1,6 +1,7 @@
 import express, { type ErrorRequestHandler } from 'express';
 import type { DatabaseSync } from 'node:sqlite';
 import { AppError } from './errors.ts';
+import { authRouter, requireAuth } from './modules/auth/index.ts';
 import { bookingsRouter } from './modules/bookings/index.ts';
 import { roomsRouter } from './modules/rooms/index.ts';
 import { usersRouter } from './modules/users/index.ts';
@@ -22,8 +23,9 @@ export function createApp(db: DatabaseSync) {
     res.json({ status: 'ok' });
   });
   app.use('/users', usersRouter(db));
-  app.use('/rooms', roomsRouter(db));
-  app.use('/bookings', bookingsRouter(db));
+  app.use('/auth', authRouter(db));
+  app.use('/rooms', requireAuth(db), roomsRouter(db));
+  app.use('/bookings', requireAuth(db), bookingsRouter(db));
   const onError: ErrorRequestHandler = (error, _req, res, _next) => {
     const status = error instanceof AppError ? error.status : (error.status ?? 500);
     if (status >= 500) log({ level: 'error', message: String(error) });

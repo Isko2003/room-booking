@@ -8,10 +8,11 @@ export function bookingsRouter(db: DatabaseSync): Router {
       res.json(listBookings(db, Number(req.query.roomId), String(req.query.date)));
     })
     .post('/', (req, res) => {
-      res.status(201).json(createBooking(db, req.body ?? {}));
+      // The user comes from the session, never from the request body.
+      res.status(201).json(createBooking(db, { ...req.body, userId: res.locals.userId }));
     })
     .delete('/:id', (req, res) => {
-      cancelBooking(db, Number(req.params.id), Number(req.header('x-user-id')));
+      cancelBooking(db, Number(req.params.id), res.locals.userId);
       res.status(204).end();
     });
 }

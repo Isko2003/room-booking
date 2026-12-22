@@ -19,6 +19,8 @@ function validate({ roomId, userId, date, hour }: NewBooking): void {
   // "Today" is calculated in Baku time (UTC+4).
   const today = new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10);
   if (date < today) throw new AppError(400, 'date is in the past');
+  const nowHour = new Date(Date.now() + 4 * 3600_000).getUTCHours();
+  if (date === today && hour <= nowHour) throw new AppError(400, 'slot has already started');
 }
 
 export function createBooking(db: DatabaseSync, booking: NewBooking) {

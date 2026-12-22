@@ -1,20 +1,36 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AddForm } from './AddForm.tsx';
-import { api, type Booking, type Item } from './api.ts';
+import { Login } from './Login.tsx';
+import { api, loadSession, saveSession, type Booking, type Item, type Session } from './api.ts';
 
 const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17];
 // "Today" in Baku time (UTC+4), matching the server rule.
 const dayFromNow = (offset: number) =>
   new Date(Date.now() + 4 * 3600_000 + offset * 86_400_000).toISOString().slice(0, 10);
 const today = dayFromNow(0);
+const nowHour = new Date(Date.now() + 4 * 3600_000).getUTCHours();
 const WEEK = [0, 1, 2, 3, 4, 5, 6].map(dayFromNow);
 const format = (day: string, options: Intl.DateTimeFormatOptions) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
 
 export function App() {
-  const [users, setUsers] = useState<Item[]>([]);
+  const [session, setSession] = useState(loadSession);
+  const login = (next: Session) => {
+    saveSession(next);
+    setSession(next);
+  };
+  const logout = () => {
+    void api('/auth/logout', { method: 'POST' }).finally(() => {
+      saveSession(null);
+      setSession(null);
+    });
+  };
+  return session ? <Dashboard session={session} onLogout={logout} /> : <Login onLogin={login} />;
+}
+
+function Dashboard({ session, onLogout }: { session: Session; onLogout: () => void }) {
+  const userId = session.id;
   const [rooms, setRooms] = useState<Item[]>([]);
-  const [userId, setUserId] = useState(0);
   const [roomId, setRoomId] = useState(0);
   const [date, setDate] = useState(today);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -25,10 +41,6 @@ export function App() {
   }, [roomId, date]);
 
   useEffect(() => {
-    api<Item[]>('/users').then((list) => {
-      setUsers(list);
-      setUserId(list[0]?.id ?? 0);
-    });
     api<Item[]>('/rooms').then((list) => {
       setRooms(list);
       setRoomId(list[0]?.id ?? 0);
@@ -57,13 +69,6 @@ export function App() {
     return ok;
   }
 
-  const addUser = (name: string) =>
-    run(async () => {
-      const user = await api<Item>('/users', { method: 'POST', body: JSON.stringify({ name }) });
-      setUsers((list) => [...list, user]);
-      setUserId(user.id);
-    }, 'User added');
-
   const addRoom = (name: string) =>
     run(async () => {
       const room = await api<Item>('/rooms', { method: 'POST', body: JSON.stringify({ name }) });
@@ -73,19 +78,14 @@ export function App() {
 
   const book = (hour: number) =>
     run(
-      () =>
-        api('/bookings', { method: 'POST', body: JSON.stringify({ roomId, userId, date, hour }) }),
+      () => api('/bookings', { method: 'POST', body: JSON.stringify({ roomId, date, hour }) }),
       'Room booked',
     );
 
   const cancel = (id: number) =>
-    run(
-      () => api(`/bookings/${id}`, { method: 'DELETE', headers: { 'x-user-id': String(userId) } }),
-      'Booking cancelled',
-    );
+    run(() => api(`/bookings/${id}`, { method: 'DELETE' }), 'Booking cancelled');
 
   const room = rooms.find((r) => r.id === roomId);
-  const user = users.find((u) => u.id === userId);
   const stats = [
     ['Available', HOURS.length - bookings.length, 'free'],
     ['Your bookings', bookings.filter((b) => b.userId === userId).length, 'mine'],
@@ -116,22 +116,12 @@ export function App() {
         </nav>
         <AddForm placeholder="New room" onAdd={addRoom} />
         <div className="account">
-          <h2>Acting as</h2>
+          <h2>Signed in</h2>
           <div className="who">
-            <span className="avatar">{user?.name.charAt(0).toUpperCase() ?? '?'}</span>
-            <select
-              aria-label="User"
-              value={userId}
-              onChange={(e) => setUserId(Number(e.target.value))}
-            >
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </select>
+            <span className="avatar">{session.name.charAt(0).toUpperCase()}</span>
+            <strong>{session.name}</strong>
           </div>
-          <AddForm placeholder="New user" onAdd={addUser} />
+          <button onClick={onLogout}>Sign out</button>
         </div>
       </aside>
 
@@ -163,8 +153,8 @@ export function App() {
           ))}
         </div>
 
-        {!room || !user ? (
-          <p className="empty">Add a room and a user in the sidebar to start booking.</p>
+        {!room ? (
+          <p className="empty">Add a room in the sidebar to start booking.</p>
         ) : (
           <>
             <div className="stats">
@@ -178,19 +168,28 @@ export function App() {
             <div className="slots">
               {HOURS.map((hour) => {
                 const booking = bookings.find((b) => b.hour === hour);
-                const kind = !booking ? 'free' : booking.userId === userId ? 'mine' : 'taken';
+                const started = date === today && hour <= nowHour;
+                const kind = booking
+                  ? booking.userId === userId
+                    ? 'mine'
+                    : 'taken'
+                  : started
+                    ? 'past'
+                    : 'free';
                 return (
                   <button
                     key={hour}
                     className={`slot ${kind}`}
-                    disabled={kind === 'taken'}
+                    disabled={kind === 'taken' || kind === 'past'}
                     onClick={() => (booking ? cancel(booking.id) : book(hour))}
                   >
                     <strong>
                       {hour}:00 - {hour + 1}:00
                     </strong>
                     <span>{booking ? booking.userName : 'Open slot'}</span>
-                    <em>{{ free: 'Book', mine: 'Cancel', taken: 'Booked' }[kind]}</em>
+                    <em>
+                      {{ free: 'Book', mine: 'Cancel', taken: 'Booked', past: 'Passed' }[kind]}
+                    </em>
                   </button>
                 );
               })}
