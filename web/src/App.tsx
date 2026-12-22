@@ -86,8 +86,12 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
     run(() => api(`/bookings/${id}`, { method: 'DELETE' }), 'Booking cancelled');
 
   const room = rooms.find((r) => r.id === roomId);
+  const hasStarted = (hour: number) => date === today && hour <= nowHour;
+  const available = HOURS.filter(
+    (hour) => !hasStarted(hour) && !bookings.some((b) => b.hour === hour),
+  ).length;
   const stats = [
-    ['Available', HOURS.length - bookings.length, 'free'],
+    ['Available', available, 'free'],
     ['Your bookings', bookings.filter((b) => b.userId === userId).length, 'mine'],
     ['Booked by others', bookings.filter((b) => b.userId !== userId).length, 'taken'],
   ] as const;
@@ -168,7 +172,7 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
             <div className="slots">
               {HOURS.map((hour) => {
                 const booking = bookings.find((b) => b.hour === hour);
-                const started = date === today && hour <= nowHour;
+                const started = hasStarted(hour);
                 const kind = booking
                   ? booking.userId === userId
                     ? 'mine'
