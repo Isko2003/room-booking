@@ -14,6 +14,7 @@ export interface Session {
   token: string;
   id: number;
   name: string;
+  role: 'user' | 'admin';
 }
 
 export function loadSession(): Session | null {

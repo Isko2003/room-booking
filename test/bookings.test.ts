@@ -44,8 +44,8 @@ test('a slot that has already started today is rejected', (t) => {
   assert.ok(createBooking(db, { ...slot, hour: 13 }).id);
 });
 
-function start(t: TestContext) {
-  const server = createApp(setup()).listen(0);
+function start(t: TestContext, db = setup()) {
+  const server = createApp(db).listen(0);
   t.after(() => server.close());
   const base = `http://localhost:${(server.address() as AddressInfo).port}`;
   return (path: string, body: object, token = '') =>
@@ -80,4 +80,14 @@ test('simultaneous HTTP requests create exactly one booking', async (t) => {
   ).map((r) => r.status);
   assert.equal(statuses.filter((s) => s === 201).length, 1);
   assert.equal(statuses.filter((s) => s === 409).length, 9);
+});
+
+test('only an admin can add a room', async (t) => {
+  const db = setup();
+  const send = start(t, db);
+  await send('/users', eve);
+  const { token } = await (await send('/auth/login', eve)).json();
+  assert.equal((await send('/rooms', { name: '202' }, token)).status, 403);
+  db.exec("UPDATE users SET role = 'admin' WHERE name = 'Eve'");
+  assert.equal((await send('/rooms', { name: '202' }, token)).status, 201);
 });

@@ -1,6 +1,6 @@
 # User stories and acceptance criteria
 1. As a user, I register with my name. AC: 201 with id; empty name gives 400.
-2. As an admin, I add a room. AC: 201; duplicate name gives 409.
+2. As an admin, I add a room. AC: 201; duplicate name gives 409. non-admin gets 403
 3. As a user, I list rooms. AC: all rooms are returned.
 4. As a user, I see booked hours of a room on a date. AC: only active bookings.
 5. As a user, I book a free slot. AC: 201; unknown room or user gives 404.
