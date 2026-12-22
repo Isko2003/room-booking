@@ -118,7 +118,7 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
             </button>
           ))}
         </nav>
-        <AddForm placeholder="New room" onAdd={addRoom} />
+        {session.role === 'admin' && <AddForm placeholder="New room" onAdd={addRoom} />}
         <div className="account">
           <h2>Signed in</h2>
           <div className="who">
@@ -158,7 +158,7 @@ function Dashboard({ session, onLogout }: { session: Session; onLogout: () => vo
         </div>
 
         {!room ? (
-          <p className="empty">Add a room in the sidebar to start booking.</p>
+          <p className="empty">No rooms yet. An admin needs to add one.</p>
         ) : (
           <>
             <div className="stats">
