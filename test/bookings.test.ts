@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { createApp } from '../src/app.ts';
 import { openDb } from '../src/db.ts';
 import { cancelBooking, createBooking } from '../src/modules/bookings/service.ts';
@@ -37,17 +37,47 @@ test('rejects invalid hour, past date and impossible date', () => {
     assert.throws(() => createBooking(db, { ...slot, ...bad }), { status: 400 });
 });
 
-test('simultaneous HTTP requests create exactly one booking', async (t) => {
+test('a slot that has already started today is rejected', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2099-01-10T08:00:00Z') });
+  const db = setup();
+  assert.throws(() => createBooking(db, { ...slot, hour: 12 }), { status: 400 });
+  assert.ok(createBooking(db, { ...slot, hour: 13 }).id);
+});
+
+function start(t: TestContext) {
   const server = createApp(setup()).listen(0);
   t.after(() => server.close());
-  const url = `http://localhost:${(server.address() as AddressInfo).port}/bookings`;
-  const send = () =>
-    fetch(url, {
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`;
+  return (path: string, body: object, token = '') =>
+    fetch(base + path, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(slot),
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
     });
-  const statuses = (await Promise.all(Array.from({ length: 10 }, send))).map((r) => r.status);
+}
+
+const eve = { name: 'Eve', password: 'password123' };
+
+test('booking requires login', async (t) => {
+  const send = start(t);
+  assert.equal((await send('/bookings', slot)).status, 401);
+});
+
+test('wrong password is rejected, correct one logs in', async (t) => {
+  const send = start(t);
+  assert.equal((await send('/users', eve)).status, 201);
+  assert.equal((await send('/auth/login', { ...eve, password: 'wrong-password' })).status, 401);
+  assert.equal((await send('/auth/login', eve)).status, 200);
+});
+
+test('simultaneous HTTP requests create exactly one booking', async (t) => {
+  const send = start(t);
+  await send('/users', eve);
+  const { token } = await (await send('/auth/login', eve)).json();
+  const body = { roomId: 1, date: slot.date, hour: slot.hour };
+  const statuses = (
+    await Promise.all(Array.from({ length: 10 }, () => send('/bookings', body, token)))
+  ).map((r) => r.status);
   assert.equal(statuses.filter((s) => s === 201).length, 1);
   assert.equal(statuses.filter((s) => s === 409).length, 9);
 });
